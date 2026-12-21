@@ -125,7 +125,7 @@ def fontRenderer(fontsConfig,fontName,draw,text):
 
 def replaceWithRes(text):
     res =''
-    pattern = '\$(.*?)\*(.*?)\*'
+    pattern = r'\$(.*?)\*(.*?)\*'
     toReplace = re.match(pattern,text.group(0)) 
     font = toReplace.group(1)
     for char in toReplace.group(2):
@@ -168,7 +168,7 @@ if __name__ == '__main__':
     for item in fontsConfig:
         if item != default_font:
             globals()[f'{item}Text']=[]
-            pattern = f'(?<=\${item}\*)(.*?)(?=\*)' #提取 $指定字体*字符* 中字符 
+            pattern = rf'(?<=\${item}\*)(.*?)(?=\*)' #提取 $指定字体*字符* 中字符 
             globals()[f'{item}Text'] = (re.findall(pattern,rawText,re.S)) #
             
         else:
@@ -274,11 +274,12 @@ if __name__ == '__main__':
     for fontName in fontsConfig:
         if fontName == default_font:
             continue
-        pattern = f'(\${fontName}\*.*?\*)' 
+        pattern = rf'(\${fontName}\*.*?\*)' 
         splitText = re.sub(pattern,replaceWithRes,splitText)    
     #对标记字体的汉字替换为res注册信息
 
-    splitText = re.sub('.*?',replaceWithDefault,splitText)      
+    defaultCharPattern = r'[\u00b7\u0bb9-\U0010ffff]'    # '·'(183) 及所有码位>3000的字符（汉字、全角标点等）
+    splitText = re.sub(defaultCharPattern,replaceWithDefault,splitText)      
     #将剩余未标记汉字以default_font替换
 
     #5.生成enc文件

@@ -1,0 +1,43 @@
+# uv & virtual environments
+.venv/
+venv/
+.python-version
+uv.lock
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Build & distribution artifacts
+build/
+dist/
+*.egg-info/
+.eggs/
+wheels/
+
+# Testing, linting & type-checking caches
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+.mypy_cache/
+.ruff_cache/
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# OS & IDE files
+.DS_Store
+.vscode/
+.idea/
+
+# 汉化相关
+*.ttf
+chinese_e.txt
+chinese_p.txt
