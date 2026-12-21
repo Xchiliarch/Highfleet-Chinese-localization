@@ -4,6 +4,8 @@ python>=3.8
 
 pillow ([PIL Fork](https://pillow.readthedocs.io/en/stable/installation.html)) ，[fontTools](https://fonttools.readthedocs.io/en/latest/)
 
+[rectpack](https://github.com/secnot/rectpack) （矩形装箱库，v2.3.0 起用于自动规划字库贴图布局）
+
 
 
 ## 使用方法
@@ -78,7 +80,7 @@ src
 ├───build 							生成文件
 |
 └───fonts 							字体文件夹，所需字体存储位置,请自行向其中添加所需字体。如需要构建原版汉化，请放入下述字体
-     └──────fonts.json  			字体参数
+     └──────fonts.json  			字体参数（格尺寸/字号/颜色/字体/bleeding/postFX，可选 cols；图集内位置由装箱自动规划）
 ```
 
 vonwaonBitmap.ttf ---[凤凰点阵体16px](https://timothyqiu.itch.io/vonwaon-bitmap)
@@ -98,3 +100,29 @@ sourceHansRegular.ttf ---思源黑体Regular
 ## json参数
 
 ![fonts](../Screenshots/fonts.png)
+
+自 v2.3.0 起，字库贴图布局由 [rectpack](https://github.com/secnot/rectpack) 装箱自动规划，fonts.json / pics.json 中不再需要 coorX/coorY 坐标。
+
+fonts.json 每个字体可用字段：
+
+| 字段 | 含义 |
+| --- | --- |
+| rectX / rectY | 单个字符在图集中占据的格子尺寸（px） |
+| fontSize | 字体渲染字号 |
+| color | 字体颜色 |
+| font | fonts 文件夹内的 ttf 文件名（不含扩展名） |
+| bleeding | 字形在格内的垂直上移补偿（按原公式换算） |
+| postFX | 可选，描边/投影/像素加粗等后处理 |
+| cols | 可选，手动固定该字体块的每行字符数；不填则按 ceil(√n) 自动取近似方形 |
+
+pics.json 每张贴图字段：rectX / rectY（贴图尺寸）与 centerX / centerY（hotspot 锚点）。
+
+## 溢出与多贴图
+
+所有字体块与额外贴图先装入主图集 Static11；当实际字数增长导致 4096x4096 装不下时，
+程序会自动把装不下的块拆分到后续图集（HFCN2.png、HFCN3.png……）并在 Static11.res 中
+追加对应的 Texture 块（游戏原生 res 格式即支持单文件多 Texture，参见游戏自带
+Media/Tex_Extra/Extra.res）。拆分发生时控制台会打印 ⚠️ 警告，请留意：
+
+* build 目录会多出 HFCN*.png，发布安装包时必须与 Static11.png/Static11.res 一并安装到游戏 Media/Tex 目录；
+* 运行结束后会打印本次生成的完整文件清单，请据此核对安装包内容。
