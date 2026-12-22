@@ -20,12 +20,12 @@
 
    请下载对应游戏版本的汉化。
 
-2. 在安装汉化前备份您的存档及自制舰船。
+2. **在安装汉化前备份您的存档（Saves & SavesSkirmish 文件夹）及自制舰船（Ships 文件夹）。**
 
 3. 运行安装程序，安装位置选择Highfleet根目录。例如
    F:\SteamLibrary\steamapps\common\HighFleet
 
-   可在steam通过右键点击游戏，在管理中点击浏览本地文件
+   可在steam通过右键点击游戏，在管理中点击浏览本地文件获取您的Highfleet安装目录
 
    ![file](./Screenshots/file.png)
 
@@ -44,7 +44,7 @@
 
 ![long crosshair](./Screenshots/Long_crosshair.jpg)
 
-如要使用，请在备份后下载Bonus Track文件夹内的res文件并替换HighFleet\Media\Tex文件夹内同名文件（建议先备份原文件）
+如要使用，请在安装汉化后替换\Media\Tex\Midground2.res为Bonus Track文件夹内的同名文件（建议先备份原文件）或使用安装器时勾选对应选项。
 
 ## 截图
 

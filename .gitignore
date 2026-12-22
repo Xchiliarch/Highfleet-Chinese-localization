@@ -40,4 +40,6 @@ htmlcov/
 # 汉化相关
 *.ttf
 chinese_e.txt
-chinese_p.txt
+localized_telegram.txt
+src/UI_textures/
+HANDOFF.md

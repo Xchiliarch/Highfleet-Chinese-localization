@@ -1,6 +1,6 @@
 '''
 HF Chinese Localization
-2023.11.20
+2026.12.22
 
 Credits:
 Huge thanks to stopnoanime for decrypting the dialog file of Highfleet , localization would never be possible without your work.
@@ -8,28 +8,33 @@ Huge thanks to stopnoanime for decrypting the dialog file of Highfleet , localiz
 感谢所有参与提交汉化问题的群友。
 
 '''
-version = "2.3.0"
+version = "2.5.0"
 
 import re
 import sys
 import os
 from math import ceil, sqrt
 from json import load
+from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 from fontTools.ttLib.ttFont import TTFont
 from rectpack import newPacker
 import argparse
+import shipyard
 
+HERE = Path(__file__).resolve().parent   #脚本所在目录（所有相对路径基于它，任意工作目录均可运行）
 default_font = 'SH20_SAND'               #确定默认字体
 tex_name = 'Static11'                    #主图集名称（首个贴图槽位）
 atlas_size = 4096                        #图集边长（游戏原生贴图尺寸）
 overflow_prefix = 'HFCN'                 #溢出图集命名前缀：HFCN2、HFCN3……
-font_file = './fonts/fonts.json'         #字体参数
-translation_file = 'chinese_e.txt'       #汉化文件
-pic_file = "./pics/pics.json"            #额外贴图参数
+font_file = HERE / 'fonts/fonts.json'    #字体参数
+translation_file = HERE / 'chinese_e.txt'        #汉化文件（完整对话源）
+telegram_file = HERE / 'files' / 'localized_telegram.txt'  #拼音电报差量（#RADIO_* 行；e 变体保留英文原文，p 变体替换为此文件内容）
+bonus_base = HERE / 'files' / 'Midground2.res'      #延长瞄准线 res 基座（src/files，sign_arrow* 块位置由本管线重写）
+pic_file = HERE / 'pics/pics.json'       #额外贴图参数
+build_dir = HERE / 'build'               #产物输出目录（游戏目录结构镜像）
 
 
-#检测字符是否包含于字体中
 def checkChar(ch, fontT):
     found = False
     table = fontT['cmap'].tables[0].ttFont.getBestCmap()
@@ -39,7 +44,7 @@ def checkChar(ch, fontT):
 
 
 def makeDefaultFont(fontsConfig, fontSize):
-    return [ImageFont.truetype(f"./fonts/{fontsConfig[default_font]['font']}.ttf", fontSize),
+    return [ImageFont.truetype(HERE / 'fonts' / f"{fontsConfig[default_font]['font']}.ttf", fontSize),
             fontsConfig[default_font]]
 
 
@@ -70,7 +75,7 @@ def drawchar(draw, text, positions, color, font, defaultFont, fontT, cellSize, b
 def fontRenderer(fontsConfig, fontName, text, draw, positions, opts):
     config = fontsConfig[fontName]
     color = config["color"]
-    font_path = f"./fonts/{config['font']}.ttf"
+    font_path = HERE / 'fonts' / f"{config['font']}.ttf"
     bleeding = config["bleeding"]
     cellSize = (config["rectX"], config["rectY"])
     fontSize = config["fontSize"]
@@ -189,7 +194,7 @@ def planLayout(fontChars, fontsConfig, picsConfig):
 
 
 def main():
-    os.makedirs('.\\build', exist_ok=True)
+    os.makedirs(build_dir, exist_ok=True)
 
     parser = argparse.ArgumentParser(description=f'highfleet汉化项目 版本{version}')
     group1 = parser.add_mutually_exclusive_group()
@@ -200,12 +205,27 @@ def main():
     group1.add_argument('-ff', '--forceFallback', action="store_true", default=False, help="开启此参数后，\
                         贴图中将以默认字体及目标颜色(若字体可绘制该字符)绘制无法绘制的字符 ⚠️该选项Fallback\
                         的字体可能并不会匹配于原网格上，请尽量手动绘制")
+    parser.add_argument('--game-root', dest='game_root', type=str, default=None,
+                        help='游戏根目录（启用船坞与舰船部件汉化；只读取其 Media/Fnt 与 Fnt1/Fnt2 字体文件，'
+                             '必须指向未应用船坞汉化的副本）')
+    parser.add_argument('--no-dock', dest='no_dock', action='store_true', default=False,
+                        help='禁用船坞与舰船部件汉化')
     args = parser.parse_args()
     opts = {'debug': args.debug, 'fallback': args.fallback, 'forceFallback': args.forceFallback}
 
     f = open(translation_file, encoding='utf-8')
     rawText = f.read()          #打开文本
     f.close()
+
+    f = open(telegram_file, encoding='utf-8')
+    telegramMap = {}
+    for line in f.read().split('\n'):
+        head, sep, _value = line.partition('\t')
+        if sep and head.startswith('#'):
+            telegramMap[head[1:]] = line
+    f.close()
+    if not telegramMap:
+        sys.exit(f'错误：{telegram_file.name} 中没有可用的电报行（#RADIO_*），无法生成拼音电报变体')
 
     f = open(font_file, 'r')
     fontsConfig = load(f)       #读取字体参数
@@ -214,15 +234,50 @@ def main():
     f = open(pic_file, 'r')
     picsConfig = load(f)        #读取额外贴图参数
     f.close()
+    rawLines = rawText.split('\n')
+    #拼音电报变体：仅 RADIO 行替换为 localized_telegram 内容，其余行与 e 变体完全一致
+    pLines = []
+    for line in rawLines:
+        head, sep, _value = line.partition('\t')
+        key = head[1:] if sep and head.startswith('#') else None
+        repl = telegramMap.get(key) if key else None
+        if repl is not None:
+            line = repl.rstrip('\r') + ('\r' if line.endswith('\r') else '')
+        pLines.append(line)
 
-    #1.收集各字体使用的字符（default 字体收集全文，其余仅收集 $字体*..* 标记段）
+    #船坞汉化开关与数据（逻辑在 shipyard.py）
+    dockEnabled = False
+    dockWords = cards = ui = None
+    gameRoot = None
+    if args.no_dock:
+        print('提示：已按 --no-dock 禁用船坞与舰船部件汉化')
+    elif args.game_root is None:
+        print('提示：未提供 --game-root，跳过船坞字体生成；船坞文本行将回退为 {animation} 贴图编码')
+    else:
+        dockKeys = shipyard.load_key_set()
+        if dockKeys is None:
+            sys.exit('错误：启用船坞汉化需要 dock_keys.json 键名清单')
+        dockWords = shipyard.load_words(rawLines, dockKeys)
+        cards, ui = shipyard.codebooks(dockWords)
+        gameRoot = Path(args.game_root)
+        if not (gameRoot / 'Media/Fnt').is_dir():
+            sys.exit(f'错误：{gameRoot} 下找不到 Media/Fnt，请确认 --game-root 指向游戏根目录')
+        dockEnabled = True
+        print(f'船坞汉化已启用：{len(dockWords)} 个文本键、{len(shipyard.FONTS)} 套字体\n')
+
+    #1.收集各字体使用的字符（船坞键行走词组字形，不进入贴图字库）
     fontChars = {}
     for fontName in fontsConfig:
         if fontName != default_font:
             pattern = rf'(?<=\${fontName}\*)(.*?)(?=\*)'    #提取 $指定字体*字符* 中字符
             texts = re.findall(pattern, rawText, re.S)
         else:
-            texts = rawText.splitlines()
+            texts = []
+            for line in rawLines:
+                head, sep, _value = line.partition('\t')
+                if dockEnabled and sep and head.startswith('#') and head[1:] in dockWords:
+                    continue
+                texts.append(line)
         chars = []
         for text in texts:
             for char in text:
@@ -251,16 +306,17 @@ def main():
                       L['y'] + (i // L['cols']) * cfg['rectY']) for i in range(len(chars))]
         canNotDraw = fontRenderer(fontsConfig, fontName, chars, draws[L['tex']], positions, opts)
         if canNotDraw != '':
-            print(f"{fontName} \'{canNotDraw}\'绘制失败")
+            print(f"{fontName} \' {canNotDraw} \'绘制失败")
     #绘制字体
 
+    (build_dir / 'Media/Tex').mkdir(parents=True, exist_ok=True)
     for pic in picsConfig:
         L = layout[pic]
-        images[L['tex']].paste(Image.open(f"./pics/{pic}.png"), (L['x'], L['y']))
+        images[L['tex']].paste(Image.open(HERE / 'pics' / f'{pic}.png'), (L['x'], L['y']))
     #绘制图片
 
     for tex in usedTex:
-        images[tex].save(f"./build/{tex}.png")
+        images[tex].save(build_dir / 'Media/Tex' / f'{tex}.png')
     print('生成字库图完成\n')
 
     #4.生成字库对应res
@@ -303,41 +359,102 @@ def main():
                     "}\n")
     #生成 字体res 并合并
 
-    f = open(f'./build/{tex_name}.res', 'w', encoding='utf-8')
+    f = open(build_dir / 'Media/Tex' / f'{tex_name}.res', 'w', encoding='utf-8')
     f.write(res)
     f.close()
     print('生成字库res完成')
 
-    #5.生成编码后文本
-    splitText = rawText
-    for fontName in fontsConfig:
-        if fontName == default_font:
-            continue
-        pattern = rf'(\${fontName}\*.*?\*)'
-        splitText = re.sub(pattern, replaceWithRes, splitText)
-    #对标记字体的汉字替换为res注册信息
+    #4.5.生成延长瞄准线res（以 src/files/Midground2.res 为基座，
+    #    sign_arrow* 各块的 rect/hotspot/frame 按本次装箱结果重写，其余内容逐行保留）
+    if not bonus_base.exists():
+        sys.exit(f'错误：找不到瞄准线res基座 {bonus_base}')
+    bonusPics = {name: cfg for name, cfg in picsConfig.items() if name.startswith('sign_arrow')}
+    bonusLines = bonus_base.read_text(encoding='utf-8').split('\n')
+    curAnim = None
+    bonusOut = []
+    for line in bonusLines:
+        m = re.match(r'\s*Animation\s+(\S+)\s*$', line)
+        if m:
+            curAnim = m.group(1)
+        elif curAnim in bonusPics:
+            cfg = bonusPics[curAnim]
+            L = layout[curAnim]
+            if re.match(r'\s*texture\s*=', line):
+                line = f" texture = {L['tex']}"
+            elif re.match(r'\s*rect\s*=', line):
+                line = f" rect = {L['x']},{L['y']},{cfg['rectX']},{cfg['rectY']}"
+            elif re.match(r'\s*hotspot\s*=', line):
+                line = f" hotspot = {cfg['centerX']},{cfg['centerY']}"
+            elif re.match(r'\s*frames?s?\s*=', line):
+                line = ' frame = 1'
+        elif re.match(r'\s*framess\s*=', line):
+            line = ' frame = 1'     #修正基座中的 framess 拼写错误
+        bonusOut.append(line)
+    (build_dir / 'Bonus Track').mkdir(parents=True, exist_ok=True)
+    (build_dir / 'Bonus Track' / 'Midground2.res').write_text('\n'.join(bonusOut), encoding='utf-8')
+    rects = '；'.join(f"{n}→{layout[n]['tex']}({layout[n]['x']},{layout[n]['y']})" for n in bonusPics)
+    print(f'生成瞄准线res完成（{len(bonusPics)} 块位置对齐：{rects}）')
 
-    defaultCharPattern = r'[\u00b7\u0bb9-\U0010ffff]'    # '·'(183) 及所有码位>3000的字符（汉字、全角标点等）
-    splitText = re.sub(defaultCharPattern, replaceWithDefault, splitText)
-    #将剩余未标记汉字以default_font替换
+    #5.生成编码后文本（逐行：船坞键行 → 词组码位字节；其余行 → {animation} 贴图编码）
+    def encode_dialog(lines):
+        encLines = []
+        for line in lines:
+            head, sep, _value = line.partition('\t')
+            key = head[1:] if sep and head.startswith('#') else None
+            if dockEnabled and key in dockWords:
+                data = shipyard.encode_line(key, dockWords[key], cards, ui)
+                encLines.append(head.encode('ascii') + sep.encode('ascii') + data)
+            else:
+                text = line
+                for fontName in fontsConfig:
+                    if fontName == default_font:
+                        continue
+                    text = re.sub(rf'(\${fontName}\*.*?\*)', replaceWithRes, text)
+                text = re.sub(r'[\u00b7\u0bb9-\U0010ffff]', replaceWithDefault, text)
+                #将剩余未标记汉字以default_font替换
+                encLines.append(text.encode('utf-8'))
+        return b'\n'.join(encLines)
 
-    #6.生成enc文件
-    b = 2531011
-    f = open('./build/english.seria_enc', 'wb')
-    for item in splitText.encode("utf-8"):
-        if item == 13:   #ignore '\r'
-            continue
-        a = ((b ^ (b >> 15) ^ item) & 0xff)     #生成english.seria_enc 源代码来自https://github.com/stopnoanime/highfleet-dialog
-        f.write(a.to_bytes(1, byteorder='little', signed=False))
-        b += 214013
-    f.close()
-    print('生成enc完成')
+    #6.生成enc文件（同时输出不汉化电报 english_e 与拼音电报 english_p 两个变体）
+    def write_enc(payload, name):
+        b = 2531011
+        out = bytearray()
+        for item in payload:
+            if item == 13:   #ignore '\r'
+                continue
+            a = ((b ^ (b >> 15) ^ item) & 0xff)     #加密源代码来自https://github.com/stopnoanime/highfleet-dialog
+            out.append(a)
+            b += 214013
+        with open(build_dir / 'Data/Dialogs' / name, 'wb') as f:
+            f.write(out)
 
-    #7.清理过期产物并输出文件清单
-    expected = {f'{tex}.png' for tex in usedTex} | {f'{tex_name}.res'} | {'english.seria_enc'}
-    for name in os.listdir('./build'):
-        if re.match(r'^(Static|HFCN).*\.(png|res)$', name) and name not in expected:
-            os.remove(os.path.join('./build', name))
+    (build_dir / 'Data/Dialogs').mkdir(parents=True, exist_ok=True)
+    write_enc(encode_dialog(rawLines), 'english_e.seria_enc')
+    write_enc(encode_dialog(pLines), 'english_p.seria_enc')
+    print('生成enc完成（english_e + english_p 双变体）')
+
+    #7.生成船坞字体补丁（需要 --game-root）
+    if dockEnabled:
+        shipyard.build_fonts(gameRoot, dockWords, cards, ui, build_dir)
+        print('生成船坞字体完成')
+
+    #8.清理过期产物并输出文件清单
+    expected = {f'Media/Tex/{tex}.png' for tex in usedTex}
+    expected |= {f'Media/Tex/{tex_name}.res',
+                 'Data/Dialogs/english_e.seria_enc', 'Data/Dialogs/english_p.seria_enc',
+                 'Bonus Track/Midground2.res'}
+    if dockEnabled:
+        expected |= {f'Media/Fnt/{font}.fnt' for font in shipyard.FONTS}
+        expected |= {'Media/Tex/Fnt1.res', 'Media/Tex/Fnt2.res', 'Media/Tex/Fnt2.png'}
+    for root, _dirs, files in os.walk(build_dir):
+        for name in files:
+            rel = os.path.relpath(os.path.join(root, name), build_dir).replace('\\', '/')
+            if rel in expected:
+                continue
+            if rel.startswith(('Media/', 'Data/')) \
+                    or re.match(r'^(Static|HFCN).*\.(png|res)$', name) \
+                    or name == 'english.seria_enc':
+                os.remove(os.path.join(root, name))
     print('本次生成文件：' + ', '.join(sorted(expected)))
 
 
