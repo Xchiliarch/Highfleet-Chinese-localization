@@ -224,51 +224,14 @@ Animation avion_arrow_06
  frames = 1
 }
 
-
 Animation sign_arrow
 {
- texture = Static11
- rect = 683,3037,34,1000
- hotspot = 17,956
- zorder = 0.000000
- resgroup = 0
- frame = 1
-}
-Animation sign_arrow_ap
-{
- texture = Static11
- rect = 717,3037,34,1000
- hotspot = 17,956
- zorder = 0.000000
- resgroup = 0
- frame = 1
-}
-Animation sign_arrow_ap_low
-{
- texture = Static11
- rect = 751,3037,34,1000
- hotspot = 17,956
- zorder = 0.000000
- resgroup = 0
- frame = 1
-}
-Animation sign_arrow_lg
-{
- texture = Static11
- rect = 542,3950,12,87
+ texture = Midground2
+ rect = 4075,609,12,87
  hotspot = 6,43
  zorder = 0.000000
  resgroup = 0
- frame = 1
-}
-Animation sign_arrow_lg_low
-{
- texture = Static11
- rect = 572,3950,12,87
- hotspot = 6,43
- zorder = 0.000000
- resgroup = 0
- frame = 1
+ frames = 1
 }
 
 Animation sign_arrow3
@@ -281,7 +244,45 @@ Animation sign_arrow3
  frames = 1
 }
 
+Animation sign_arrow_ap
+{
+ texture = Midground2
+ rect = 4075,791,12,87
+ hotspot = 6,43
+ zorder = 0.000000
+ resgroup = 0
+ frames = 1
+}
 
+Animation sign_arrow_ap_low
+{
+ texture = Midground2
+ rect = 4073,1088,12,87
+ hotspot = 6,43
+ zorder = 0.000000
+ resgroup = 0
+ frames = 1
+}
+
+Animation sign_arrow_lg
+{
+ texture = Midground2
+ rect = 4073,1179,12,87
+ hotspot = 6,43
+ zorder = 0.000000
+ resgroup = 0
+ frames = 1
+}
+
+Animation sign_arrow_lg_low
+{
+ texture = Midground2
+ rect = 4056,1573,12,87
+ hotspot = 6,43
+ zorder = 0.000000
+ resgroup = 0
+ frames = 1
+}
 
 Animation avion_arrow_04
 {

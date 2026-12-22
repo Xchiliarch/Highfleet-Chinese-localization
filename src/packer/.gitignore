@@ -1,0 +1,8 @@
+dist/
+docs/
+files/
+node_modules/
+fixture/
+
+.build-cache/
+

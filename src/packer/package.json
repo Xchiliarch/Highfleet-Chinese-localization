@@ -1,0 +1,19 @@
+{
+  "name": "highfleet-localizer-installer",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "start": "node install.mjs",
+    "test": "node scripts/assemble-assets.mjs && node --test",
+    "build:exe": "node scripts/build-exe.mjs",
+    "build:exe:sep": "node scripts/build-exe.mjs --sep"
+  },
+  "dependencies": {
+    "@clack/prompts": "^0.11.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "sharp": "^0.35.5"
+  }
+}

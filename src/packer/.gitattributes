@@ -1,0 +1,6 @@
+* text=auto
+*.res binary
+*.png binary
+*.seria_enc binary
+*.pdf binary
+*.bak binary
