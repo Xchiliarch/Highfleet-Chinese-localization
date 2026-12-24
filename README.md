@@ -4,13 +4,15 @@
 # Highfleet汉化补丁
 * [1.使用方法](#使用方法)
 
-* [2.注意事项](#注意事项)
+* [2.更多知识！](#更多知识)
 
-* [3.Bonus Track](#Bonus-Track) 
+* [3.注意事项](#注意事项)
 
-* [4.截图](#截图)
+* [4.Bonus Track!](#Bonus-Track) 
 
-* [5.其他](#其他)
+* [5.截图](#截图)
+
+* [6.其他](#其他)
 
   ![Logo](./Screenshots/logo_long.png)
 
@@ -33,13 +35,15 @@
 
 5. 完成！
 
+## 更多知识！
 
+你可以通过 [项目wiki](https://github.com/Xchiliarch/Highfleet-Chinese-localization/wiki) 获取更多有用知识，包括新手指南，如何自制部件，甚至破解电报！
 
 ## 注意事项
 1. **请确认你使用的语言为英语！否则汉化无法生效**
 3. 如有任何翻译方面的错漏与名词的统一，欢迎提交Issue。
 
-## Bonus Track！
+## Bonus Track!
 1.1.2汉化版本及之后添加了一个延长的瞄准线补丁，效果如下
 
 ![long crosshair](./Screenshots/Long_crosshair.jpg)
